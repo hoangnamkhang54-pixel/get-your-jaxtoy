@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Video Generator Studio</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #121214;
+            color: #e1e1e6;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .container {
+            background-color: #1d1d22;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+            max-width: 600px;
+            width: 100%;
+        }
+        h1 {
+            text-align: center;
+            color: #00adb5;
+            margin-bottom: 25px;
+            font-size: 28px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .input-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+            color: #eeeeee;
+            font-size: 14px;
+        }
+        input[type="text"], textarea {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #393e46;
+            border-radius: 6px;
+            background-color: #222831;
+            color: #fff;
+            box-sizing: border-box;
+            font-size: 14px;
+            transition: border 0.3s ease;
+        }
+        input[type="text"]:focus, textarea:focus {
+            border-color: #00adb5;
+            outline: none;
+        }
+        textarea {
+            resize: vertical;
+            height: 90px;
+        }
+        button {
+            width: 100%;
+            padding: 14px;
+            background-color: #00adb5;
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        button:hover {
+            background-color: #007a80;
+            box-shadow: 0 0 10px rgba(0, 173, 181, 0.5);
+        }
+        button:disabled {
+            background-color: #4a4a4a;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+        .status {
+            margin-top: 15px;
+            text-align: center;
+            font-style: italic;
+            color: #00adb5;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+        .video-container {
+            margin-top: 25px;
+            text-align: center;
+            display: none;
+        }
+        .video-container label {
+            margin-bottom: 12px;
+            color: #00adb5;
+        }
+        video {
+            width: 100%;
+            border-radius: 8px;
+            border: 2px solid #393e46;
+            background-color: #000;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>AI Video Studio</h1>
+    
+    <div class="input-group">
+        <label for="backendUrl">Cầu nối Colab URL (Đường link từ Ngrok):</label>
+        <input type="text" id="backendUrl" placeholder="Ví dụ: https://unsubtly-chomp-reword.ngrok-free.dev">
+    </div>
+
+    <div class="input-group">
+        <label for="prompt">Ý tưởng Video của bạn (Nên viết bằng tiếng Anh):</label>
+        <textarea id="prompt" placeholder="Ví dụ: A cute white hamster eating a tiny carrot, 3d animation, cinematic..."></textarea>
+    </div>
+
+    <button id="generateBtn" onclick="generateVideo()">Bắt đầu tạo Video</button>
+
+    <div class="status" id="statusText"></div>
+
+    <div class="video-container" id="videoContainer">
+        <label>✨ Kết quả video từ AI của bạn: ✨</label>
+        <video id="outputVideo" controls autoplay loop></video>
+    </div>
+</div>
+
+<script>
+    async function generateVideo() {
+        const backendUrl = document.getElementById('backendUrl').value.trim();
+        const prompt = document.getElementById('prompt').value.trim();
+        const statusText = document.getElementById('statusText');
+        const generateBtn = document.getElementById('generateBtn');
+        const videoContainer = document.getElementById('videoContainer');
+        const outputVideo = document.getElementById('outputVideo');
+
+        // Kiểm tra dữ liệu đầu vào
+        if (!backendUrl) {
+            alert('Bạn chưa điền đường link Ngrok kết nối từ Colab kìa!');
+            return;
+        }
+        if (!prompt) {
+            alert('Hãy nhập một vài dòng mô tả ý tưởng video của bạn nhé!');
+            return;
+        }
+
+        // Thay đổi trạng thái nút bấm và dòng thông báo
+        generateBtn.disabled = true;
+        statusText.innerHTML = "⏳ AI trên Colab đang tính toán và vẽ từng khung hình...<br>Quá trình này mất khoảng 1-2 phút, bạn có thể kiểm tra tab Colab để xem log!";
+        videoContainer.style.display = "none";
+
+        try {
+            // Tự động xóa dấu gạch chéo cuối link nếu người dùng nhập thừa
+            const cleanUrl = backendUrl.endsWith('/') ? backendUrl.slice(0, -1) : backendUrl;
+
+            // Gửi yêu cầu POST sang API /generate của Flask đang chạy trên Colab
+            const response = await fetch(`${cleanUrl}/generate`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ prompt: prompt })
+            });
+
+            const data = await response.json();
+
+            // Nếu dữ liệu trả về thành công và có chứa mã Base64 của Video
+            if (data.success && data.video_base64) {
+                statusText.innerText = "🎉 Hoàn thành! Video của bạn đã được tải về thành công.";
+                
+                // Giải mã Base64 và nhúng trực tiếp vào thẻ video để phát
+                outputVideo.src = `data:video/mp4;base64,${data.video_base64}`;
+                videoContainer.style.display = "block";
+            } else {
+                statusText.innerText = "❌ Lỗi xử lý từ Colab: " + (data.error || "Không rõ nguyên nhân.");
+            }
+        } catch (error) {
+            console.error(error);
+            statusText.innerText = "❌ Không thể kết nối tới Google Colab. Hãy chắc chắn rằng bạn đã copy đúng link ngrok-free.dev và ô code trên Colab vẫn đang chạy!";
+        } finally {
+            // Mở khóa lại nút bấm sau khi xử lý xong
+            generateBtn.disabled = false;
+        }
+    }
+</script>
+
+</body>
+</html>
